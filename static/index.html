@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MS Library - Seat Booking</title>
+    <script>
+        document.documentElement.style.visibility = 'hidden';
+        if (!localStorage.getItem('jwt_token')) {
+            window.location.replace('/static/login.html');
+        }
+    </script>
+    <link rel="stylesheet" href="/static/styles.css">
+    <style>
+        .fee-badge { background:#22c55e;color:#fff;border-radius:6px;padding:2px 8px;font-size:0.8rem;font-weight:600;margin-left:6px;}
+        .monthly-table { width:100%; border-collapse:collapse; margin-top:10px; font-size:0.9rem; }
+        .monthly-table th { background:#0f3460; color:#fff; padding:8px 10px; text-align:left; }
+        .monthly-table td { padding:8px 10px; border-bottom:1px solid #eee; }
+        .monthly-table tr:hover td { background:#f0f4ff; }
+        .total-row td { font-weight:700; background:#f0f4ff; }
+        .sms-btn { background:#25d366;color:#fff;border:none;border-radius:6px;padding:5px 10px;cursor:pointer;font-size:0.78rem;margin-top:4px;}
+        .sms-btn:hover{opacity:0.85;}
+        .sms-sent-badge{color:#22c55e;font-size:0.78rem;font-weight:600;}
+        .auto-sms-btn{background:#0f3460;color:#fff;border:none;border-radius:8px;padding:8px 16px;cursor:pointer;font-size:0.85rem;margin:8px 0;}
+        .auto-sms-btn:hover{opacity:0.85;}
+        .section-divider{margin:16px 0 8px;font-weight:700;color:#0f3460;font-size:0.95rem;border-bottom:2px solid #e2e8f0;padding-bottom:4px;}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>📚 MS Library Seat Booking</h1>
+            <button id="logoutBtn" class="logout-btn">Logout</button>
+        </header>
+
+        <!-- Left Sidebar -->
+        <aside class="left-sidebar">
+            <div class="dropdown" onclick="toggleBookingForm()">
+                <div class="dropdown-header">➕ Book a Seat <span class="arrow">▼</span></div>
+            </div>
+
+            <div class="dropdown" onclick="toggleDropdown('expiredBookingsDropdown')">
+                <div class="dropdown-header">⏰ Month Completion Alerts <span class="arrow">▼</span></div>
+                <div id="expiredBookingsDropdown" class="dropdown-content">
+                    <button class="auto-sms-btn" onclick="autoSendSMS(event)">📨 Auto Send SMS to All Expired</button>
+                    <div id="expiredBookings"></div>
+                </div>
+            </div>
+
+            <div class="dropdown" onclick="toggleDropdown('monthlyDropdown')">
+                <div class="dropdown-header">💰 Monthly Fee Collection <span class="arrow">▼</span></div>
+                <div id="monthlyDropdown" class="dropdown-content">
+                    <div id="monthlyCollectionResult"></div>
+                </div>
+            </div>
+
+            <div class="dropdown" onclick="toggleDropdown('currentBookingsDropdown')">
+                <div class="dropdown-header">📋 Current Bookings <span class="arrow">▼</span></div>
+                <div id="currentBookingsDropdown" class="dropdown-content">
+                    <div id="activeStudentCount" class="active-count-box">Total Admissions: 0</div>
+                    <div id="allBookingsResult"></div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div id="bookingForm" class="booking-form">
+                <div class="section-divider">New / Edit Admission</div>
+                <div class="form-group">
+                    <label>Full Name: <input type="text" id="name" required></label>
+                    <label>Father's Name: <input type="text" id="fatherName" required></label>
+                </div>
+                <div class="form-group">
+                    <label>Mobile Number: <input type="tel" id="mobile" pattern="[0-9]{10}" required></label>
+                    <label>Address: <input type="text" id="address" required></label>
+                </div>
+                <div class="form-group">
+                    <label>Admission Date: <input type="date" id="admissionDate" required></label>
+                    <label>Seat Number (1-72): <input type="number" id="seatNumber" min="1" max="72" required></label>
+                </div>
+                <div class="form-group">
+                    <label>Start Time:
+                        <select id="startTime" required onchange="checkAvailableSeats()">
+                            <option value="">Select Start Time</option>
+                            <option value="06:00">6 AM</option><option value="07:00">7 AM</option>
+                            <option value="08:00">8 AM</option><option value="09:00">9 AM</option>
+                            <option value="10:00">10 AM</option><option value="11:00">11 AM</option>
+                            <option value="12:00">12 PM</option><option value="13:00">1 PM</option>
+                            <option value="14:00">2 PM</option><option value="15:00">3 PM</option>
+                            <option value="16:00">4 PM</option><option value="17:00">5 PM</option>
+                            <option value="18:00">6 PM</option><option value="19:00">7 PM</option>
+                            <option value="20:00">8 PM</option><option value="21:00">9 PM</option>
+                            <option value="22:00">10 PM</option>
+                        </select>
+                    </label>
+                    <label>End Time:
+                        <select id="endTime" required onchange="checkAvailableSeats()">
+                            <option value="">Select End Time</option>
+                            <option value="07:00">7 AM</option><option value="08:00">8 AM</option>
+                            <option value="09:00">9 AM</option><option value="10:00">10 AM</option>
+                            <option value="11:00">11 AM</option><option value="12:00">12 PM</option>
+                            <option value="13:00">1 PM</option><option value="14:00">2 PM</option>
+                            <option value="15:00">3 PM</option><option value="16:00">4 PM</option>
+                            <option value="17:00">5 PM</option><option value="18:00">6 PM</option>
+                            <option value="19:00">7 PM</option><option value="20:00">8 PM</option>
+                            <option value="21:00">9 PM</option><option value="22:00">10 PM</option>
+                            <option value="23:00">11 PM</option>
+                        </select>
+                    </label>
+                </div>
+                <!-- ✅ Fee field -->
+                <div class="form-group">
+                    <label style="width:100%">💰 Fee Paid at Admission (₹):
+                        <input type="number" id="feePaid" min="0" step="1" placeholder="Enter amount in ₹" required style="width:100%;box-sizing:border-box;">
+                    </label>
+                </div>
+                <div id="availableSeats" class="available-seats"></div>
+                <button type="button" class="submit-btn" onclick="bookSeat()">Book Seat</button>
+                <div id="bookingResult"></div>
+            </div>
+        </main>
+
+        <!-- Right Sidebar for Seat Details -->
+        <aside class="right-sidebar">
+            <div class="search-box">
+                <h3>🔍 Search Seat Details</h3>
+                <div class="search-input-group">
+                    <input type="number" id="seatDetailsNumber" min="1" max="72" placeholder="Seat number (1-72)">
+                    <button onclick="checkSeatDetails()">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                    </button>
+                </div>
+                <div id="seatDetailsResult" class="seat-details-result"></div>
+            </div>
+        </aside>
+    </div>
+    <script src="/static/script.js"></script>
+</body>
+</html>

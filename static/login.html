@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MS Library - Login</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <style>
+        body { display: flex; justify-content: center; align-items: center; min-height: 100vh; background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460); margin: 0; }
+        .login-card { background: #fff; border-radius: 16px; padding: 40px 36px; width: 360px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+        .login-card h1 { margin: 0 0 4px; font-size: 1.6rem; color: #1a1a2e; text-align: center; }
+        .login-card p { text-align: center; color: #666; margin: 0 0 28px; font-size: 0.9rem; }
+        .form-group { margin-bottom: 18px; }
+        .form-group label { display: block; font-size: 0.85rem; font-weight: 600; color: #444; margin-bottom: 6px; }
+        .form-group input { width: 100%; padding: 11px 14px; border: 1.5px solid #ddd; border-radius: 8px; font-size: 0.95rem; box-sizing: border-box; transition: border-color 0.2s; }
+        .form-group input:focus { outline: none; border-color: #0f3460; }
+        .login-btn { width: 100%; padding: 13px; background: linear-gradient(135deg, #0f3460, #16213e); color: #fff; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; margin-top: 6px; transition: opacity 0.2s; }
+        .login-btn:hover { opacity: 0.88; }
+        #loginError { color: #e53e3e; font-size: 0.85rem; text-align: center; margin-top: 12px; min-height: 20px; }
+        .logo { font-size: 2.4rem; text-align: center; margin-bottom: 8px; }
+    </style>
+</head>
+<body>
+    <div class="login-card">
+        <div class="logo">📚</div>
+        <h1>MS Library</h1>
+        <p>Seat Reservation System</p>
+        <div class="form-group">
+            <label>Email</label>
+            <input type="email" id="email" placeholder="Enter email" required>
+        </div>
+        <div class="form-group">
+            <label>Password</label>
+            <input type="password" id="password" placeholder="Enter password" required>
+        </div>
+        <button class="login-btn" onclick="doLogin()">Login</button>
+        <div id="loginError"></div>
+    </div>
+    <script>
+        // If already logged in, redirect only after the token is verified.
+        (async () => {
+            const token = localStorage.getItem('jwt_token');
+            if (!token) return;
+            try {
+                const resp = await fetch('/api/check-session', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (resp.ok) {
+                    window.location.href = '/static/index.html';
+                } else {
+                    localStorage.removeItem('jwt_token');
+                }
+            } catch (e) {
+                localStorage.removeItem('jwt_token');
+            }
+        })();
+
+        async function doLogin() {
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value.trim();
+            const errDiv = document.getElementById('loginError');
+            errDiv.textContent = '';
+            if (!email || !password) { errDiv.textContent = 'Please enter email and password.'; return; }
+            try {
+                const resp = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                const data = await resp.json();
+                if (resp.ok && data.access_token) {
+                    localStorage.setItem('jwt_token', data.access_token);
+                    window.location.href = '/static/index.html';
+                } else {
+                    errDiv.textContent = data.detail || 'Login failed';
+                }
+            } catch (e) {
+                errDiv.textContent = 'Network error. Try again.';
+            }
+        }
+
+        document.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+    </script>
+</body>
+</html>

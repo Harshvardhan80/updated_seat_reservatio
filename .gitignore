@@ -1,0 +1,10 @@
+.env
+__pycache__/
+*.py[cod]
+.Python
+.venv/
+venv/
+env/
+.env.*
+!.env.example
+.DS_Store

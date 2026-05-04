@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+motor
+pymongo
+python-dotenv
+pydantic
+python-jose[cryptography]
+passlib[bcrypt]
+requests
+httpx
