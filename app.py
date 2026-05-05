@@ -305,6 +305,10 @@ async def send_renewal_sms(booking_id: str, user=Depends(get_current_user)):
 async def auto_send_renewal_sms(user=Depends(get_current_user)):
     return await process_monthly_renewal_actions(send_sms)
 
+@app.post("/send-all-renewal-sms/")
+async def send_all_renewal_sms(user=Depends(get_current_user)):
+    return await process_monthly_renewal_actions(send_sms)
+
 # ── Static & Health ───────────────────────────────────────────────────────────
 @app.get("/health")
 async def health_check():

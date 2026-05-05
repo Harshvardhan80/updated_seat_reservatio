@@ -107,12 +107,24 @@ function sendWhatsAppToCompletedStudents() {
     });
 }
 
-async function autoSendSMS(event) {
+async function sendAllSMS(event) {
     event?.stopPropagation();
-    if (!confirm('Send due reminders now? No seat will be deleted or deactivated.')) return;
+    const dueCount = completedBookingsCache.length;
+    if (!dueCount) {
+        alert('No month-completed students found.');
+        return;
+    }
+    if (!confirm(`Send SMS reminders to all due students now? Total: ${dueCount}`)) return;
 
+    const button = document.getElementById('sendAllSmsBtn');
+    const resultDiv = document.getElementById('sendAllSmsResult');
+    if (button) {
+        button.disabled = true;
+        button.textContent = 'Sending SMS...';
+    }
+    if (resultDiv) resultDiv.innerHTML = '<div class="success">Sending reminders, please wait...</div>';
     try {
-        const resp = await fetch('/auto-send-renewal-sms/', { method: 'POST', headers: authHeaders() });
+        const resp = await fetch('/send-all-renewal-sms/', { method: 'POST', headers: authHeaders() });
         const data = await handleResponse(resp);
         const sentText = data.sent?.length
             ? data.sent.map(s => `${s.name} (Seat ${s.seat_number}, ${s.stage})`).join(', ')
@@ -120,13 +132,35 @@ async function autoSendSMS(event) {
         const dueText = data.manual_deactivation_due?.length
             ? data.manual_deactivation_due.map(s => `${s.name} (Seat ${s.seat_number})`).join(', ')
             : 'None';
-        alert(`Reminder sent: ${sentText}\nManual deactivate due: ${dueText}\nFailed: ${data.failed?.length || 0}`);
+        const failedText = data.failed?.length
+            ? data.failed.map(s => `${s.name} (Seat ${s.seat_number})`).join(', ')
+            : 'None';
+        const summary = `Sent: ${data.sent?.length || 0}, Failed: ${data.failed?.length || 0}, Manual deactivate due: ${data.manual_deactivation_due?.length || 0}`;
+        if (resultDiv) {
+            resultDiv.innerHTML = `<div class="${data.failed?.length ? 'error' : 'success'}">
+                ${summary}<br>
+                Sent: ${sentText}<br>
+                Failed: ${failedText}<br>
+                Manual deactivate due: ${dueText}
+            </div>`;
+        }
+        alert(summary);
         getAllBookings();
         getCompletedOneMonthBookings();
         getMonthlyCollection();
     } catch (e) {
+        if (resultDiv) resultDiv.innerHTML = `<div class="error">Error: ${e.message}</div>`;
         alert(`Error: ${e.message}`);
+    } finally {
+        if (button) {
+            button.disabled = false;
+            button.textContent = 'Send All SMS';
+        }
     }
+}
+
+async function autoSendSMS(event) {
+    return sendAllSMS(event);
 }
 
 // ─────────── Logout ───────────
@@ -305,10 +339,11 @@ async function getCompletedOneMonthBookings() {
         const resp = await fetch('/completed-one-month-bookings/', { headers: authHeaders() });
         const data = await handleResponse(resp);
         completedBookingsCache = data;
+        const smsAllButton = '<button class="auto-sms-btn" onclick="sendAllSMS(event)">Send All SMS</button>';
         const whatsappAllButton = '<button class="whatsapp-all-btn" onclick="sendWhatsAppToCompletedStudents()">WhatsApp All</button>';
         div.innerHTML = data.length === 0
             ? '<div>✅ Koi expired booking nahi hai</div>'
-            : whatsappAllButton + data.map(b => `
+            : smsAllButton + whatsappAllButton + data.map(b => `
                 <div class="expired-booking-item">
                     <strong>${b.name}</strong> — Seat ${b.seat_number}<br>
                     📱 ${b.mobile}<br>
@@ -477,7 +512,7 @@ async function checkSeatDetails() {
 
 // ─────────── Init ───────────
 document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('.auto-sms-btn').forEach(btn => { btn.textContent = 'Send Due Reminders'; });
+    document.querySelectorAll('.auto-sms-btn').forEach(btn => { btn.textContent = 'Send All SMS'; });
     document.querySelectorAll('.dropdown-content').forEach(d => d.classList.remove('show'));
     if (document.getElementById('allBookingsResult')) {
         authCheckPromise.then(isAuthenticated => {

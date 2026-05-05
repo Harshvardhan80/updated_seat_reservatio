@@ -2,6 +2,7 @@ from database import bookings_collection
 from bson import ObjectId
 from fastapi import HTTPException
 from datetime import datetime, timedelta
+import asyncio
 
 def format_booking(booking):
     return {
@@ -219,6 +220,7 @@ def get_due_reminder_stage(booking: dict, current_date=None):
 async def process_monthly_renewal_actions(send_message):
     bookings = await handle_db_operation(bookings_collection.find().to_list, length=500)
     sent, manual_deactivation_due, skipped, failed = [], [], [], []
+    reminder_jobs = []
 
     for booking in bookings:
         action = get_due_reminder_stage(booking)
@@ -235,12 +237,36 @@ async def process_monthly_renewal_actions(send_message):
             manual_deactivation_due.append({"id": booking_id, "name": name, "seat_number": seat_number})
             continue
 
-        ok = send_message(booking.get("mobile", ""), name, seat_number, action, completion_date)
+        reminder_jobs.append({
+            "id": booking_id,
+            "mobile": booking.get("mobile", ""),
+            "name": name,
+            "seat_number": seat_number,
+            "stage": action,
+            "completion_date": completion_date,
+        })
+
+    semaphore = asyncio.Semaphore(10)
+
+    async def send_one(job):
+        async with semaphore:
+            ok = await asyncio.to_thread(
+                send_message,
+                job["mobile"],
+                job["name"],
+                job["seat_number"],
+                job["stage"],
+                job["completion_date"],
+            )
+            return job, ok
+
+    results = await asyncio.gather(*(send_one(job) for job in reminder_jobs))
+    for job, ok in results:
         if ok:
-            await mark_reminder_sent(booking_id, action)
-            sent.append({"name": name, "seat_number": seat_number, "stage": action})
+            await mark_reminder_sent(job["id"], job["stage"])
+            sent.append({"name": job["name"], "seat_number": job["seat_number"], "stage": job["stage"]})
         else:
-            failed.append({"name": name, "seat_number": seat_number, "stage": action})
+            failed.append({"name": job["name"], "seat_number": job["seat_number"], "stage": job["stage"]})
 
     return {
         "sent": sent,

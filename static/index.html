@@ -42,7 +42,8 @@
             <div class="dropdown" onclick="toggleDropdown('expiredBookingsDropdown')">
                 <div class="dropdown-header">⏰ Month Completion Alerts <span class="arrow">▼</span></div>
                 <div id="expiredBookingsDropdown" class="dropdown-content">
-                    <button class="auto-sms-btn" onclick="autoSendSMS(event)">📨 Auto Send SMS to All Expired</button>
+                    <button id="sendAllSmsBtn" class="auto-sms-btn" onclick="sendAllSMS(event)">Send All SMS</button>
+                    <div id="sendAllSmsResult" class="bulk-sms-result"></div>
                     <div id="expiredBookings"></div>
                 </div>
             </div>
